@@ -8,7 +8,13 @@ import { and, eq, gt } from "drizzle-orm";
 // Looks up the session cookie and resolves it to a user, or undefined.
 // Shared by requireAuth (middleware), authed (wrapper), and the WS handshake.
 export async function getUserFromRequest(req: Request): Promise<User | undefined> {
-  const sessionToken = req.cookies?.session;
+  const sessionToken =
+    req.cookies?.session ??
+    req.headers.cookie
+      ?.split(";")
+      .map((pair) => pair.trim())
+      .find((pair) => pair.startsWith("session="))
+      ?.slice("session=".length);
   if (!sessionToken) return undefined;
 
   const sessionIDHash = createHash("sha256").update(sessionToken).digest("hex");
