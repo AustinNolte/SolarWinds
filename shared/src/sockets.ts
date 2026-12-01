@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { messageSchema } from "./messages.js";
 
 export const joinMessageSchema = z.object({
   type: z.literal("Join"),
@@ -8,7 +7,8 @@ export const joinMessageSchema = z.object({
 
 export const sendMessageSchema = z.object({
   type: z.literal("Message"),
-  message: messageSchema,
+  roomId: z.uuid(),
+  content: z.string().min(1).max(255),
 });
 
 export const leaveSchema = z.object({
@@ -21,6 +21,11 @@ export type SendMessage = z.infer<typeof sendMessageSchema>;
 export type Leave = z.infer<typeof leaveSchema>;
 
 export type ClientToServerMessages = Join | SendMessage | Leave;
+export const clientToServerSchema = z.discriminatedUnion("type", [
+  joinMessageSchema,
+  sendMessageSchema,
+  leaveSchema,
+]);
 
 export const joinedSchema = z.object({
   type: z.literal("Joined"),
@@ -29,8 +34,9 @@ export const joinedSchema = z.object({
 
 export const messagedSchema = z.object({
   type: z.literal("Messaged"),
-  message: messageSchema,
   senderId: z.uuid(),
+  roomId: z.uuid(),
+  content: z.string().min(1).max(255),
   sentAt: z.iso.datetime({ local: true }),
 });
 
