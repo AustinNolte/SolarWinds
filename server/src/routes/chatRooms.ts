@@ -52,32 +52,6 @@ chatRoomRouter.get(
     return res.status(200).json({ rooms });
   }),
 );
-
-chatRoomRouter.post(
-  "/rooms/:id/join",
-  authed(async (req, res, user) => {
-    const id = z.uuid().safeParse(req.params.id);
-    if (!id.success) return res.status(400).json({ error: z.prettifyError(id.error) });
-
-    try {
-      await db.insert(usersToChatRooms).values({ userId: user.id, roomId: id.data });
-
-      return res.status(201).end();
-    } catch (err) {
-      const code =
-        (err as { code?: string; cause?: { code?: string } }).cause?.code ??
-        (err as { code?: string }).code;
-      if (code === "23505") {
-        return res.status(409).json({ error: "already a member of this room" });
-      }
-      if (code === "23503") {
-        return res.status(404).json({ error: "room not found" });
-      }
-      throw err;
-    }
-  }),
-);
-
 chatRoomRouter.patch(
   "/rooms/:id",
   authed(async (req, res, user) => {

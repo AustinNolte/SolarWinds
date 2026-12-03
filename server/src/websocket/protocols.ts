@@ -19,9 +19,9 @@ export function leave(conn: Connection, roomId: string): void {
   conn.rooms.delete(roomId);
 }
 
-export function broadcast(roomId: string, payload: ServerToClientMessages): void {
+export function broadcast(connFromUser: Connection, roomId: string, payload: ServerToClientMessages): void {
   rooms.get(roomId)?.forEach((conn) => {
-    if (conn.ws.readyState === WebSocket.OPEN) conn.ws.send(JSON.stringify(payload));
+    if (conn.ws.readyState === WebSocket.OPEN && conn != connFromUser) conn.ws.send(JSON.stringify(payload));
   });
 }
 

@@ -6,8 +6,11 @@ import { chatRoomRouter } from "./routes/chatRooms.js";
 import { requireAuth } from "./middleware/requireAuth.js";
 import cors, { CorsOptions } from "cors";
 import { WebSocketServer } from "ws";
+import type { Connection } from "./websocket/connection.js";
 import { createServer } from "node:http";
 import { getUserFromRequest } from "./middleware/getUserFromRequest.js";
+import { dispatch } from "./websocket/dispatcher.js";
+import { removeConnection } from "./websocket/protocols.js";
 
 const app = express();
 const port = Number(process.env.PORT) || 3000;
@@ -35,10 +38,30 @@ server.listen(port, () => {
   console.log(`Server listening on http://localhost:${port}`);
 });
 
-wss.on("connection", (ws, req: Request) => {
-  ws.on("message", (data) => {
-    console.log("message recieved: ", data.toString());
-    ws.send("message recieved");
+wss.on("connection", async (ws, req: Request) => {
+  const user = await getUserFromRequest(req);
+  if (!user) {
+    ws.close();
+    return;
+  }
+
+  const conn: Connection = {
+    ws,
+    userId: user.id,
+    rooms: new Set(),
+  };
+
+  ws.on("message", async (data) => {
+    try {
+      await dispatch(conn, data.toString());
+    } catch (err) {
+      console.error(err);
+      conn.ws.send(JSON.stringify({ type: "error", message: "invalid message" }));
+    }
+  });
+
+  ws.on("close", () => {
+    removeConnection(conn);
   });
 });
 
@@ -51,5 +74,6 @@ server.on("upgrade", async (req: Request, socket, head) => {
 
   wss.handleUpgrade(req, socket, head, (ws) => {
     wss.emit("connection", ws, req);
+
   });
 });

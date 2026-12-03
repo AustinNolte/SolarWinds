@@ -30,6 +30,7 @@ export const clientToServerSchema = z.discriminatedUnion("type", [
 export const joinedSchema = z.object({
   type: z.literal("Joined"),
   roomId: z.uuid(),
+  userId: z.uuid(),
 });
 
 export const messagedSchema = z.object({
@@ -43,6 +44,7 @@ export const messagedSchema = z.object({
 export const leftSchema = z.object({
   type: z.literal("Left"),
   roomId: z.uuid(),
+  userId: z.uuid(),
 });
 
 export const errorSchema = z.object({
@@ -50,6 +52,15 @@ export const errorSchema = z.object({
   roomId: z.uuid().optional(),
   message: z.string(),
 });
+
+export const serverToClientSchema = z.discriminatedUnion("type", [
+  joinedSchema,
+  messagedSchema,
+  leftSchema,
+  errorSchema,
+]);
+
+
 
 export type Joined = z.infer<typeof joinedSchema>;
 export type Messaged = z.infer<typeof messagedSchema>;
