@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, useMemo, type ReactNode, useRef, useCallback } from "react";
-import { serverToClientSchema, type Join, type Leave, type SendMessage, type ServerToClientMessages } from "shared";
+import { serverToClientSchema, type Join, type Leave, type SendMessage, type ServerToClientMessages, type SocketError } from "shared";
 import { useAuth } from "../auth/AuthContext";
 
 type ConnectionStatus = "connecting" | "connected" | "disconnected";
@@ -10,6 +10,7 @@ interface SocketContextValue {
 
   // messages from server
   messages: ServerToClientMessages[],
+  wsError: SocketError | null,
 
   // messages TO server 
   sendJoin: (mesage: Join) => void,
@@ -24,6 +25,7 @@ export default function SocketProvider({ children }: { children: ReactNode }) {
   const wsRef = useRef<WebSocket | null>(null)
   const [status, setStatus] = useState<ConnectionStatus>("disconnected")
   const [messages, setMessages] = useState<ServerToClientMessages[]>([])
+  const [wsError, setWSError] = useState<SocketError | null>(null)
   const { user } = useAuth()
 
   useEffect(() => {
@@ -50,7 +52,12 @@ export default function SocketProvider({ children }: { children: ReactNode }) {
           console.error("invalid server message", parsed.error)
           return;
         }
+        if (parsed.data.type === "Error") {
+          setWSError(parsed.data)
+          return
+        }
         setMessages((prev) => [...prev, parsed.data])
+        setWSError(null)
       } catch {
         console.error("malformed frame from server")
       }
@@ -59,6 +66,7 @@ export default function SocketProvider({ children }: { children: ReactNode }) {
       ws.close();
       wsRef.current = null
       setStatus("disconnected")
+      setWSError(null)
       setMessages([]);
     }
   }, [user])
@@ -73,8 +81,8 @@ export default function SocketProvider({ children }: { children: ReactNode }) {
 
   // Stable identity for the value object — the useMemo rule from day one.
   const value = useMemo(
-    () => ({ status, messages, sendJoin, sendMessage, sendLeave }),
-    [status, messages, sendJoin, sendMessage, sendLeave],
+    () => ({ status, messages, sendJoin, sendMessage, sendLeave, wsError }),
+    [status, messages, sendJoin, sendMessage, sendLeave, wsError],
   );
 
   return <SocketContext value={value}>{children}</SocketContext>;

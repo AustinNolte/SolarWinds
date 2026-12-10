@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, uuid, primaryKey, index } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, uuid, primaryKey, index, bigserial } from "drizzle-orm/pg-core";
 
 export const users = pgTable("users", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -12,7 +12,7 @@ export const users = pgTable("users", {
 export const messages = pgTable(
   "messages",
   {
-    id: uuid("id").defaultRandom().primaryKey(),
+    id: bigserial("id", { mode: 'number' }).primaryKey(),
     content: text("content").notNull(),
     userId: uuid("user_id")
       .notNull()
@@ -22,7 +22,7 @@ export const messages = pgTable(
       .references(() => chatRooms.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
-  (table) => [index("room_id_idx").on(table.roomId)],
+  (table) => [index("room_id_messages_id_idx").on(table.roomId, table.id)],
 );
 
 export const chatRooms = pgTable("chat_rooms", {

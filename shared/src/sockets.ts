@@ -39,6 +39,7 @@ export const messagedSchema = z.object({
   roomId: z.uuid(),
   content: z.string().min(1).max(255),
   sentAt: z.iso.datetime({ local: true }),
+  id: z.number()
 });
 
 export const leftSchema = z.object({

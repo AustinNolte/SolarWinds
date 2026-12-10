@@ -1,7 +1,7 @@
 import type { Connection } from "./connection.js";
 import { clientToServerSchema } from "shared";
 import type { ClientToServerMessages, Join, Leave, Message, ServerToClientMessages, SocketError, Joined, Messaged, Left } from "shared";
-import { z } from "zod"
+import { uuid, z } from "zod"
 import { db } from "../db/index.js";
 import { messages, usersToChatRooms } from "../db/schema.js";
 import { broadcast, join, leave } from "./protocols.js";
@@ -73,7 +73,7 @@ async function handleMessage(conn: Connection, message: Message): Promise<Dispat
   try {
     const [newMessage] = await db.insert(messages).values({ content: message.content, userId: conn.userId, roomId: message.roomId }).returning()
     const rMessage: Messaged = {
-      type: "Messaged", content: message.content, roomId: message.roomId, senderId: conn.userId, sentAt: newMessage.createdAt.toISOString()
+      type: "Messaged", content: message.content, roomId: message.roomId, senderId: conn.userId, sentAt: newMessage.createdAt.toISOString(), id: newMessage.id,
     }
 
     conn.ws.send(JSON.stringify(rMessage))
