@@ -5,24 +5,21 @@ import MessageDisplay from "./messageDisplay";
 import MessageInputBox from "../sockets/messageInputBox";
 
 interface RoomPageProps {
-  children: React.ReactNode
+  children: React.ReactNode;
 
-  roomName: string,
-  roomId: string,
-
+  roomName: string;
+  roomId: string;
 }
 
-
 export default function RoomPage({ children, roomName, roomId }: RoomPageProps) {
+  const [error, setError] = useState<SocketError | null>(null);
 
-  const [error, setError] = useState<SocketError | null>(null)
-
-  const { messages, sendMessage, sendLeave } = useSocket()
+  const { messages, sendMessage, sendLeave } = useSocket();
 
   const handleSendMessage = (message: SendMessage): Promise<void> => {
-    sendMessage(message)
-    return Promise.resolve()
-  }
+    sendMessage(message);
+    return Promise.resolve();
+  };
 
   return (
     <div>
@@ -30,6 +27,5 @@ export default function RoomPage({ children, roomName, roomId }: RoomPageProps) 
       <MessageInputBox onSubmit={handleSendMessage} roomName={roomName} roomId={roomId} />
       <div>{children}</div>
     </div>
-
-  )
+  );
 }

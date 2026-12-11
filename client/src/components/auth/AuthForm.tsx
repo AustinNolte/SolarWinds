@@ -93,19 +93,11 @@ function AuthForm({ label, children }: AuthFormProps) {
           />
         </div>
         <div className="flex justify-center">
-          <button
-            className=""
-            type="submit"
-            disabled={submitting}
-          >
+          <button className="" type="submit" disabled={submitting}>
             <ArrowUturnRightIcon className="size-4" />
             Submit
           </button>
-          <button
-            className=""
-            type="button"
-            onClick={() => navigate("/")}
-          >
+          <button className="" type="button" onClick={() => navigate("/")}>
             <ArrowUturnLeftIcon className="size-4" />
             Back
           </button>

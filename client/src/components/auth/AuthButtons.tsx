@@ -11,10 +11,7 @@ export interface AuthButtonProps {
 function AuthButton({ label, onClick, children }: AuthButtonProps) {
   return (
     <div>
-      <button
-        className=""
-        onClick={onClick}
-      >
+      <button className="" onClick={onClick}>
         {label === "login" && <UserCircleIcon className="size-4" />}
         {label === "sign-up" && <UserPlusIcon className="size-4" />}
         {label}

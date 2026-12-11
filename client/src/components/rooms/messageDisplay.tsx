@@ -1,12 +1,10 @@
 import type { Messaged } from "shared";
 
 interface MessageDisplayProps {
-  messages: Messaged[]
+  messages: Messaged[];
 }
 
-
 export default function MessageDisplay({ messages }: MessageDisplayProps) {
-
   return (
     <div>
       <ul>
@@ -17,18 +15,17 @@ export default function MessageDisplay({ messages }: MessageDisplayProps) {
         ))}
       </ul>
     </div>
-
-  )
+  );
 }
 
 interface SingleMessageDisplayProps {
-  message: Messaged
+  message: Messaged;
 }
 
 function SingleMessageDisplay({ message }: SingleMessageDisplayProps) {
-
   return (
-    <div>{message.senderId} {message.content}</div>
-  )
-
+    <div>
+      {message.senderId} {message.content}
+    </div>
+  );
 }

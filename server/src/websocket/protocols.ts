@@ -3,6 +3,7 @@ import type { Connection } from "./connection.js";
 import type { ServerToClientMessages } from "shared";
 
 const rooms = new Map<string, Set<Connection>>();
+const connByUser = new Map<string, Set<Connection>>();
 
 export function join(conn: Connection, roomId: string): void {
   let set = rooms.get(roomId);
@@ -19,9 +20,20 @@ export function leave(conn: Connection, roomId: string): void {
   conn.rooms.delete(roomId);
 }
 
-export function broadcast(connFromUser: Connection, roomId: string, payload: ServerToClientMessages): void {
+export function broadcast(
+  connFromUser: Connection,
+  roomId: string,
+  payload: ServerToClientMessages,
+): void {
   rooms.get(roomId)?.forEach((conn) => {
-    if (conn.ws.readyState === WebSocket.OPEN && conn != connFromUser) conn.ws.send(JSON.stringify(payload));
+    if (conn.ws.readyState === WebSocket.OPEN && conn != connFromUser)
+      conn.ws.send(JSON.stringify(payload));
+  });
+}
+
+export function pushToUser(userId: string, payload: ServerToClientMessages): void {
+  connByUser.get(userId)?.forEach((conn) => {
+    if (conn.ws.readyState === WebSocket.OPEN) conn.ws.send(JSON.stringify(payload));
   });
 }
 
@@ -32,4 +44,16 @@ export function removeConnection(conn: Connection): void {
     if (set && set.size === 0) rooms.delete(roomId);
   });
   conn.rooms.clear();
+
+  connByUser.get(conn.userId)?.delete(conn);
+  if (connByUser.get(conn.userId)?.size === 0) connByUser.delete(conn.userId);
+}
+
+export function registerConnection(conn: Connection): void {
+  let set = connByUser.get(conn.userId);
+  if (!set) {
+    set = new Set();
+    connByUser.set(conn.userId, set);
+  }
+  set.add(conn);
 }

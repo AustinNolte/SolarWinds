@@ -2,9 +2,7 @@
   "version": "8",
   "dialect": "postgres",
   "id": "d42fc0c5-4cee-4f12-8808-5ed6c962ba3d",
-  "prevIds": [
-    "00000000-0000-0000-0000-000000000000"
-  ],
+  "prevIds": ["00000000-0000-0000-0000-000000000000"],
   "ddl": [
     {
       "isRlsEnabled": false,
@@ -332,14 +330,10 @@
     },
     {
       "nameExplicit": false,
-      "columns": [
-        "owner_id"
-      ],
+      "columns": ["owner_id"],
       "schemaTo": "public",
       "tableTo": "users",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "name": "chat_rooms_owner_id_users_id_fkey",
@@ -349,14 +343,10 @@
     },
     {
       "nameExplicit": false,
-      "columns": [
-        "user_id"
-      ],
+      "columns": ["user_id"],
       "schemaTo": "public",
       "tableTo": "users",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "name": "messages_user_id_users_id_fkey",
@@ -366,14 +356,10 @@
     },
     {
       "nameExplicit": false,
-      "columns": [
-        "room_id"
-      ],
+      "columns": ["room_id"],
       "schemaTo": "public",
       "tableTo": "chat_rooms",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "name": "messages_room_id_chat_rooms_id_fkey",
@@ -383,14 +369,10 @@
     },
     {
       "nameExplicit": false,
-      "columns": [
-        "user_id"
-      ],
+      "columns": ["user_id"],
       "schemaTo": "public",
       "tableTo": "users",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
       "name": "sessions_user_id_users_id_fkey",
@@ -400,14 +382,10 @@
     },
     {
       "nameExplicit": false,
-      "columns": [
-        "user_id"
-      ],
+      "columns": ["user_id"],
       "schemaTo": "public",
       "tableTo": "users",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "name": "users_to_chat_rooms_user_id_users_id_fkey",
@@ -417,14 +395,10 @@
     },
     {
       "nameExplicit": false,
-      "columns": [
-        "room_id"
-      ],
+      "columns": ["room_id"],
       "schemaTo": "public",
       "tableTo": "chat_rooms",
-      "columnsTo": [
-        "id"
-      ],
+      "columnsTo": ["id"],
       "onUpdate": "NO ACTION",
       "onDelete": "NO ACTION",
       "name": "users_to_chat_rooms_room_id_chat_rooms_id_fkey",
@@ -433,10 +407,7 @@
       "table": "users_to_chat_rooms"
     },
     {
-      "columns": [
-        "user_id",
-        "room_id"
-      ],
+      "columns": ["user_id", "room_id"],
       "nameExplicit": false,
       "name": "users_to_chat_rooms_pkey",
       "entityType": "pks",
@@ -444,9 +415,7 @@
       "table": "users_to_chat_rooms"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "chat_rooms_pkey",
       "schema": "public",
@@ -454,9 +423,7 @@
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "messages_pkey",
       "schema": "public",
@@ -464,9 +431,7 @@
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "sessions_pkey",
       "schema": "public",
@@ -474,9 +439,7 @@
       "entityType": "pks"
     },
     {
-      "columns": [
-        "id"
-      ],
+      "columns": ["id"],
       "nameExplicit": false,
       "name": "users_pkey",
       "schema": "public",
@@ -485,9 +448,7 @@
     },
     {
       "nameExplicit": false,
-      "columns": [
-        "email"
-      ],
+      "columns": ["email"],
       "nullsNotDistinct": false,
       "name": "users_email_key",
       "schema": "public",

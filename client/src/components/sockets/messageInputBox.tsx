@@ -2,9 +2,9 @@ import { useState } from "react";
 import type { SendMessage } from "shared";
 
 interface MessageInputBoxProps {
-  onSubmit: (message: SendMessage) => Promise<void>
-  roomName: string,
-  roomId: string,
+  onSubmit: (message: SendMessage) => Promise<void>;
+  roomName: string;
+  roomId: string;
 }
 
 export default function MessageInputBox({ roomName, roomId, onSubmit }: MessageInputBoxProps) {
@@ -14,22 +14,20 @@ export default function MessageInputBox({ roomName, roomId, onSubmit }: MessageI
     type: "Message",
     roomId: roomId,
     content: "",
-  })
-
+  });
 
   const handleSubmit = async (event: React.SubmitEvent) => {
-    event.preventDefault()
+    event.preventDefault();
     if (submitting) return;
-    setSubmitting(true)
+    setSubmitting(true);
     try {
-      await onSubmit(formData)
+      await onSubmit(formData);
     } catch {
-      console.error("Error submitting")
+      console.error("Error submitting");
     } finally {
-      setSubmitting(false)
+      setSubmitting(false);
     }
-
-  }
+  };
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = event.target;
@@ -37,9 +35,14 @@ export default function MessageInputBox({ roomName, roomId, onSubmit }: MessageI
   };
   return (
     <form onSubmit={handleSubmit}>
-      <input type="text" name="message" placeholder={`Message in Room ${roomName}`} required onChange={handleChange} />
+      <input
+        type="text"
+        name="message"
+        placeholder={`Message in Room ${roomName}`}
+        required
+        onChange={handleChange}
+      />
       <button type="submit">Send Message</button>
     </form>
-  )
-
+  );
 }

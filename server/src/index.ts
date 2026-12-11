@@ -10,7 +10,7 @@ import type { Connection } from "./websocket/connection.js";
 import { createServer } from "node:http";
 import { getUserFromRequest } from "./middleware/getUserFromRequest.js";
 import { dispatch } from "./websocket/dispatcher.js";
-import { removeConnection } from "./websocket/protocols.js";
+import { registerConnection, removeConnection } from "./websocket/protocols.js";
 
 const app = express();
 const port = Number(process.env.PORT) || 3000;
@@ -51,6 +51,8 @@ wss.on("connection", async (ws, req: Request) => {
     rooms: new Set(),
   };
 
+  registerConnection(conn);
+
   ws.on("message", async (data) => {
     try {
       await dispatch(conn, data.toString());
@@ -74,6 +76,5 @@ server.on("upgrade", async (req: Request, socket, head) => {
 
   wss.handleUpgrade(req, socket, head, (ws) => {
     wss.emit("connection", ws, req);
-
   });
 });
