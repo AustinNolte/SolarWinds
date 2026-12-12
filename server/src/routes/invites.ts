@@ -3,9 +3,10 @@ import { z } from "zod";
 import { db } from "../db/index.js";
 import { usersToChatRooms, invitations } from "../db/schema.js";
 import { pushToUser } from "../websocket/protocols.js";
-import type { Invite } from "shared";
+import type { Invite, InviteAccepted, InviteDeclined } from "shared";
 import { createInviteSchema } from "shared";
 import { authed } from "../middleware/authed.js";
+import { and, eq } from "drizzle-orm";
 
 export const inviteRouter = Router();
 
@@ -74,5 +75,105 @@ inviteRouter.post(
 
     // 7. The durable answer to the inviter.
     return res.status(201).json({ invite });
+  }),
+);
+
+inviteRouter.get(
+  "/invites",
+  authed(async (_req, res, user) => {
+    const invites = await db.query.invitations.findMany({
+      where: { invitedUserId: user.id },
+      with: { room: true },
+    });
+    return res.status(200).json({ invites: invites });
+  }),
+);
+
+inviteRouter.post(
+  "/invites/:id/accept",
+  authed(async (req, res, user) => {
+    const id = z.uuid().safeParse(req.params.id);
+    if (!id.success) return res.status(400).json({ error: z.prettifyError(id.error) });
+
+    // The transaction does DB work only and reports what happened through its
+    // return value; the handler turns outcomes into HTTP *outside*. Responses
+    // never leave from inside the callback, and the callback never returns a
+    // response object.
+    const result = await db.transaction(async (tx) => {
+      // Consume the invite first (delete-on-terminal): accepting must always
+      // end with the invite gone. No row matched means nothing was written,
+      // so a plain return commits an empty, no-op transaction.
+      const [invite] = await tx
+        .delete(invitations)
+        .where(and(eq(invitations.id, id.data), eq(invitations.invitedUserId, user.id)))
+        .returning();
+      if (!invite) return { outcome: "notFound" as const };
+
+      try {
+        await tx
+          .insert(usersToChatRooms)
+          .values({ userId: invite.invitedUserId, roomId: invite.roomId });
+        return { outcome: "accepted" as const, invite };
+      } catch (err) {
+        const code =
+          (err as { code?: string; cause?: { code?: string } }).cause?.code ??
+          (err as { code?: string }).code;
+        // Already a member (e.g. raced a leave/re-join): swallow and keep the
+        // commit — it consumes the stale invite. Anything else rethrows, which
+        // aborts the transaction (rollback-by-throw).
+        if (code === "23505") return { outcome: "alreadyMember" as const, invite };
+        throw err;
+      }
+    });
+
+    switch (result.outcome) {
+      case "notFound":
+        return res.status(404).json({ error: "Invite cannot be found" });
+      case "alreadyMember":
+        // The stale invite was consumed by the commit either way.
+        return res.status(409).json({ error: "You are already a member of this room" });
+      case "accepted": {
+        // Live ping to the inviter so their view updates without a refresh.
+        const frame: InviteAccepted = {
+          type: "InviteAccepted",
+          roomId: result.invite.roomId,
+          acceptedUserId: user.id,
+        };
+        pushToUser(result.invite.invitedByUserId, frame);
+
+        // 200 carries the roomId so the accepting client can immediately
+        // send its WS Join (which now passes the handleJoin gate, since the
+        // membership row was just created in the same transaction).
+        return res.status(200).json({ roomId: result.invite.roomId });
+      }
+    }
+  }),
+);
+
+inviteRouter.post(
+  "/invites/:id/decline",
+  authed(async (req, res, user) => {
+    const id = z.uuid().safeParse(req.params.id);
+    if (!id.success) return res.status(400).json({ error: z.prettifyError(id.error) });
+
+    // One delete with returning: authz, existence, and the row all in one
+    // statement — the old findFirst + truthiness check on a non-returning
+    // delete was redundant.
+    const [deleted] = await db
+      .delete(invitations)
+      .where(and(eq(invitations.id, id.data), eq(invitations.invitedUserId, user.id)))
+      .returning();
+
+    if (!deleted) {
+      return res.status(404).json({ error: "Invite cannot be found" });
+    }
+
+    const frame: InviteDeclined = {
+      type: "InviteDeclined",
+      roomId: deleted.roomId,
+    };
+    pushToUser(deleted.invitedByUserId, frame);
+
+    return res.status(200).json({ status: "ok" });
   }),
 );

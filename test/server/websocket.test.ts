@@ -1,6 +1,17 @@
 import { expect, test } from "vitest";
 import { RawData, WebSocket } from "ws";
-import type { ServerToClientMessages, Join, SendMessage, Messaged, Leave } from "shared";
+import type {
+  ServerToClientMessages,
+  Join,
+  SendMessage,
+  Messaged,
+  Leave,
+  Invite,
+  InviteAccepted,
+  InviteDeclined,
+  SocketError,
+  Joined,
+} from "shared";
 import { serverToClientSchema } from "shared";
 import { z } from "zod";
 
@@ -29,11 +40,21 @@ type signUpAndLoginReturn = {
   userId: string;
 };
 
+type TestUserRecord = {
+  id: string;
+  name: string;
+  profilePicture: string | null;
+};
+
+let userCounter = 0;
+
 function makeUser(): TestUser {
+  userCounter += 1;
+  const unique = `${Date.now()}+${userCounter}`;
   const signUpBody = {
-    name: `test+${Date.now()}`,
-    email: `test+${Date.now()}@email.com`,
-    password: `Test+123+!${Date.now()}password`,
+    name: `test+${unique}`,
+    email: `test+${unique}@email.com`,
+    password: `Test+123+!${unique}password`,
   };
 
   const loginBody = {
@@ -152,51 +173,211 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-test("two clients join, message, and leave a room", async () => {
+// Resolves with the first frame matching the predicate, or throws on timeout.
+// Replaces fixed sleeps: fast when frames arrive fast, reliable when they don't.
+async function waitFor(
+  inbox: ServerToClientMessages[],
+  predicate: (frame: ServerToClientMessages) => boolean,
+  timeoutMs = 3000,
+): Promise<ServerToClientMessages> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const found = inbox.find(predicate);
+    if (found) return found;
+    await sleep(25);
+  }
+  throw new Error("timed out waiting for frame");
+}
+
+async function getAllUsers(sessionCookie: string): Promise<TestUserRecord[]> {
+  const response = await fetch("http://localhost:3000/api/users", {
+    headers: { cookie: sessionCookie },
+  });
+  const responseData = await response.json();
+  if (!response.ok) {
+    throw new Error(responseData.error);
+  }
+  return responseData.users;
+}
+
+async function inviteUser(sessionCookie: string, roomId: string, invitedUserId: string) {
+  const response = await fetch("http://localhost:3000/api/invites", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", cookie: sessionCookie },
+    body: JSON.stringify({ roomId, invitedUserId }),
+  });
+  const responseData = await response.json();
+  return { status: response.status, responseData };
+}
+
+type TestInvite = {
+  id: string;
+  roomId: string;
+  invitedUserId: string;
+  invitedByUserId: string;
+  createdAt: string;
+  room: {
+    id: string;
+    name: string;
+    ownerId: string;
+    createdAt: string;
+  };
+};
+
+async function getInvites(sessionCookie: string): Promise<TestInvite[]> {
+  const response = await fetch("http://localhost:3000/api/invites", {
+    headers: { cookie: sessionCookie },
+  });
+  const responseData = await response.json();
+  if (!response.ok) {
+    throw new Error(responseData.error);
+  }
+  return responseData.invites;
+}
+
+async function acceptInvite(sessionCookie: string, inviteId: string) {
+  const response = await fetch(`http://localhost:3000/api/invites/${inviteId}/accept`, {
+    method: "POST",
+    headers: { cookie: sessionCookie },
+  });
+  const responseData = await response.json();
+  return { status: response.status, responseData };
+}
+
+async function declineInvite(sessionCookie: string, inviteId: string) {
+  const response = await fetch(`http://localhost:3000/api/invites/${inviteId}/decline`, {
+    method: "POST",
+    headers: { cookie: sessionCookie },
+  });
+  const responseData = await response.json();
+  return { status: response.status, responseData };
+}
+
+test("A invites B, B accepts, joins, and both message", async () => {
   const userA = makeUser();
-  await sleep(1000);
+  const userB = makeUser();
+  const userC = makeUser();
+
+  const userAInfo = await signUpAndLogin(userA);
+  const userBInfo = await signUpAndLogin(userB);
+  const userCInfo = await signUpAndLogin(userC);
+
+  const clientA = await connect(userAInfo.sessionCookie);
+  const clientB = await connect(userBInfo.sessionCookie);
+  const clientC = await connect(userCInfo.sessionCookie);
+
+  const roomId = await createChatRoom(userAInfo.sessionCookie, "InviteRoom");
+
+  // A is a member via room creation, so the gate lets their socket in
+  joinChatRoom(roomId, clientA.ws);
+  await waitFor(clientA.inbox, (f) => f.type === "Joined" && f.roomId === roomId);
+
+  // picker flow: list users, find B, send their id
+  const users = await getAllUsers(userAInfo.sessionCookie);
+  const userBRecord = users.find((u) => u.id === userBInfo.userId);
+  expect(userBRecord).toBeDefined();
+
+  const invite = await inviteUser(userAInfo.sessionCookie, roomId, userBRecord!.id);
+  expect(invite.status).toBe(201);
+
+  const inviteFrame = (await waitFor(clientB.inbox, (f) => f.type === "Invite")) as Invite;
+  expect(inviteFrame.roomId).toBe(roomId);
+  expect(inviteFrame.invitedByUserId).toBe(userAInfo.userId);
+  expect(inviteFrame.inviteId).toBe(invite.responseData.invite.id);
+
+  // unique index: only one pending invite per (room, user)
+  const duplicate = await inviteUser(userAInfo.sessionCookie, roomId, userBRecord!.id);
+  expect(duplicate.status).toBe(409);
+
+  const invites = await getInvites(userBInfo.sessionCookie);
+  expect(invites.some((i) => i.id === inviteFrame.inviteId)).toBe(true);
+
+  const accepted = await acceptInvite(userBInfo.sessionCookie, inviteFrame.inviteId);
+  expect(accepted.status).toBe(200);
+  expect(accepted.responseData.roomId).toBe(roomId);
+
+  // delete-on-terminal: accepted invites are consumed
+  const invitesAfterAccept = await getInvites(userBInfo.sessionCookie);
+  expect(invitesAfterAccept.some((i) => i.id === inviteFrame.inviteId)).toBe(false);
+
+  const acceptedFrame = (await waitFor(
+    clientA.inbox,
+    (f) => f.type === "InviteAccepted",
+  )) as InviteAccepted;
+  expect(acceptedFrame.roomId).toBe(roomId);
+  expect(acceptedFrame.acceptedUserId).toBe(userBInfo.userId);
+
+  // B's Join passes the gate now that the membership row exists
+  joinChatRoom(roomId, clientB.ws);
+  const bJoined = (await waitFor(
+    clientB.inbox,
+    (f) => f.type === "Joined" && f.roomId === roomId,
+  )) as Joined;
+  expect(bJoined.userId).toBe(userBInfo.userId);
+  await waitFor(clientA.inbox, (f) => f.type === "Joined" && f.userId === userBInfo.userId);
+
+  sendMessage(roomId, clientA.ws, "Hello UserB");
+  sendMessage(roomId, clientB.ws, "Hello UserA");
+  const aGot = (await waitFor(
+    clientA.inbox,
+    (f) => f.type === "Messaged" && f.senderId === userBInfo.userId,
+  )) as Messaged;
+  expect(aGot.content).toBe("Hello UserA");
+  const bGot = (await waitFor(
+    clientB.inbox,
+    (f) => f.type === "Messaged" && f.senderId === userAInfo.userId,
+  )) as Messaged;
+  expect(bGot.content).toBe("Hello UserB");
+
+  // gate: an uninvited user cannot enter
+  joinChatRoom(roomId, clientC.ws);
+  const cError = (await waitFor(clientC.inbox, (f) => f.type === "Error")) as SocketError;
+  expect(cError.roomId).toBe(roomId);
+  expect(cError.message).toBe("you are not a member of this room");
+
+  clientA.ws.close();
+  clientB.ws.close();
+  clientC.ws.close();
+}, 15000);
+
+test("B declines an invite and the room stays closed to them", async () => {
+  const userA = makeUser();
   const userB = makeUser();
 
-  const userAInfo: signUpAndLoginReturn = await signUpAndLogin(userA);
-  const userBInfo: signUpAndLoginReturn = await signUpAndLogin(userB);
+  const userAInfo = await signUpAndLogin(userA);
+  const userBInfo = await signUpAndLogin(userB);
 
-  const testClientA: TestClient = await connect(userAInfo.sessionCookie);
-  const testClientB: TestClient = await connect(userBInfo.sessionCookie);
+  const clientA = await connect(userAInfo.sessionCookie);
+  const clientB = await connect(userBInfo.sessionCookie);
 
-  const userAChatRoomId = await createChatRoom(userAInfo.sessionCookie, "UserAChatRoom");
+  const roomId = await createChatRoom(userAInfo.sessionCookie, "DeclineRoom");
 
-  joinChatRoom(userAChatRoomId, testClientA.ws);
-  await sleep(100);
-  joinChatRoom(userAChatRoomId, testClientB.ws);
-  await sleep(100);
+  const users = await getAllUsers(userAInfo.sessionCookie);
+  const userBRecord = users.find((u) => u.id === userBInfo.userId);
+  expect(userBRecord).toBeDefined();
 
-  sendMessage(userAChatRoomId, testClientA.ws, "Hello UserB");
-  await sleep(100);
-  sendMessage(userAChatRoomId, testClientB.ws, "Hello UserA");
-  await sleep(100);
+  const invite = await inviteUser(userAInfo.sessionCookie, roomId, userBRecord!.id);
+  expect(invite.status).toBe(201);
 
-  leaveRoom(userAChatRoomId, testClientB.ws);
+  const inviteFrame = (await waitFor(clientB.inbox, (f) => f.type === "Invite")) as Invite;
+  const declined = await declineInvite(userBInfo.sessionCookie, inviteFrame.inviteId);
+  expect(declined.status).toBe(200);
 
-  const aMessaged = testClientA.inbox.filter((m): m is Messaged => m.type === "Messaged");
-  const bMessaged = testClientB.inbox.filter((m): m is Messaged => m.type === "Messaged");
+  const declinedFrame = (await waitFor(
+    clientA.inbox,
+    (f) => f.type === "InviteDeclined",
+  )) as InviteDeclined;
+  expect(declinedFrame.roomId).toBe(roomId);
 
-  await sleep(100);
+  // consumed: off the pending list, and the gate still rejects B
+  const invites = await getInvites(userBInfo.sessionCookie);
+  expect(invites.some((i) => i.id === inviteFrame.inviteId)).toBe(false);
 
-  expect(testClientA.inbox.length).toBe(5);
-  expect(testClientB.inbox.length).toBe(4);
+  joinChatRoom(roomId, clientB.ws);
+  const joinError = (await waitFor(clientB.inbox, (f) => f.type === "Error")) as SocketError;
+  expect(joinError.roomId).toBe(roomId);
+  expect(joinError.message).toBe("you are not a member of this room");
 
-  expect(aMessaged[0].senderId).toBe(userAInfo.userId);
-  expect(aMessaged[0].content).toBe("Hello UserB");
-
-  expect(aMessaged[1].senderId).toBe(userBInfo.userId);
-  expect(aMessaged[1].content).toBe("Hello UserA");
-
-  expect(bMessaged[0].senderId).toBe(userAInfo.userId);
-  expect(bMessaged[0].content).toBe("Hello UserB");
-
-  expect(bMessaged[1].senderId).toBe(userBInfo.userId);
-  expect(bMessaged[1].content).toBe("Hello UserA");
-
-  testClientA.ws.close();
-  testClientB.ws.close();
+  clientA.ws.close();
+  clientB.ws.close();
 }, 15000);

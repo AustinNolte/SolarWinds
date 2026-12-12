@@ -11,7 +11,6 @@ import type {
   Messaged,
   Left,
 } from "shared";
-import { uuid, z } from "zod";
 import { db } from "../db/index.js";
 import { messages, usersToChatRooms } from "../db/schema.js";
 import { broadcast, join, leave } from "./protocols.js";
@@ -55,21 +54,18 @@ async function run(conn: Connection, data: ClientToServerMessages): Promise<Disp
 }
 
 async function handleJoin(conn: Connection, message: Join): Promise<DispatchReturn> {
-  try {
-    await db
-      .insert(usersToChatRooms)
-      .values({ userId: conn.userId, roomId: message.roomId })
-      .onConflictDoNothing();
-  } catch (err) {
-    const code =
-      (err as { code?: string; cause?: { code?: string } }).cause?.code ??
-      (err as { code?: string }).code;
-    if (code === "23503") {
-      const err: SocketError = { type: "Error", message: "room not found" };
-      return err;
-    }
-    throw err;
+  const membership = await db.query.usersToChatRooms.findFirst({
+    where: { userId: conn.userId, roomId: message.roomId },
+  });
+  if (!membership) {
+    const err: SocketError = {
+      type: "Error",
+      roomId: message.roomId,
+      message: "you are not a member of this room",
+    };
+    return err;
   }
+
   join(conn, message.roomId);
   // Delivery rule: broadcast reaches everyone in the room, excluding the user
   const rMessage: Joined = { type: "Joined", roomId: message.roomId, userId: conn.userId };
