@@ -55,7 +55,7 @@ export const errorSchema = z.object({
 });
 
 export const inviteSchema = z.object({
-  type: z.literal("Inivte"),
+  type: z.literal("Invite"),
   roomId: z.uuid(),
   roomName: z.string().optional(),
   invitedByUserId: z.uuid(),

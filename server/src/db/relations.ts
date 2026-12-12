@@ -10,7 +10,6 @@ export const relations = defineRelations(schema, (r) => ({
     messages: r.many.messages(),
     sessions: r.many.sessions(),
     membership: r.many.usersToChatRooms(),
-    invites: r.many.invitations(),
   },
   sessions: {
     user: r.one.users({ from: r.sessions.userId, to: r.users.id }),

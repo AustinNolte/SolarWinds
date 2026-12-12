@@ -3,6 +3,8 @@ import express, { type Request, type Response } from "express";
 import cookieParser from "cookie-parser";
 import { authRouter } from "./routes/auth.js";
 import { chatRoomRouter } from "./routes/chatRooms.js";
+import { inviteRouter } from "./routes/invites.js";
+import { userRouter } from "./routes/users.js";
 import { requireAuth } from "./middleware/requireAuth.js";
 import cors, { CorsOptions } from "cors";
 import { WebSocketServer } from "ws";
@@ -33,6 +35,8 @@ app.get("/api/health", (_req: Request, res: Response) => {
 
 app.use("/api/auth", authRouter);
 app.use("/api", requireAuth, chatRoomRouter);
+app.use("/api", requireAuth, inviteRouter);
+app.use("/api", requireAuth, userRouter);
 
 server.listen(port, () => {
   console.log(`Server listening on http://localhost:${port}`);
