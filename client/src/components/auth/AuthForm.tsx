@@ -32,6 +32,7 @@ function AuthForm({ label, children }: AuthFormProps) {
     event.preventDefault();
     if (submitting) return;
     setSubmitting(true);
+    setError(null);
     try {
       const endpoint = isSignup ? "/api/auth/signup" : "/api/auth/login";
       const response = await fetch(endpoint, {
@@ -39,13 +40,19 @@ function AuthForm({ label, children }: AuthFormProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => null);
       if (response.ok) {
-        setUser(data.user);
-        isSignup ? navigate("/auth/login") : navigate("/");
+        if (isSignup) {
+          navigate("/auth/login");
+        } else {
+          setUser(data.user);
+          navigate("/");
+        }
       } else {
-        setError(data.error);
+        setError(data?.error ?? "Something went wrong");
       }
+    } catch {
+      setError("Could not reach the server");
     } finally {
       setSubmitting(false);
     }

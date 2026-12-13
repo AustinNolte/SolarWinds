@@ -2,30 +2,17 @@ import type { Messaged } from "shared";
 
 interface MessageDisplayProps {
   messages: Messaged[];
+  names: Record<string, string>;
 }
 
-export default function MessageDisplay({ messages }: MessageDisplayProps) {
+export default function MessageDisplay({ messages, names }: MessageDisplayProps) {
   return (
-    <div>
-      <ul>
-        {messages.map((message) => (
-          <li key={message.id}>
-            <SingleMessageDisplay message={message} />
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-interface SingleMessageDisplayProps {
-  message: Messaged;
-}
-
-function SingleMessageDisplay({ message }: SingleMessageDisplayProps) {
-  return (
-    <div>
-      {message.senderId} {message.content}
-    </div>
+    <ul>
+      {messages.map((message) => (
+        <li key={message.id}>
+          <strong>{names[message.senderId] ?? "Unknown user"}:</strong> {message.content}
+        </li>
+      ))}
+    </ul>
   );
 }

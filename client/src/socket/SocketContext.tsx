@@ -10,6 +10,9 @@ import {
 } from "react";
 import {
   serverToClientSchema,
+  type Invite,
+  type InviteAccepted,
+  type InviteDeclined,
   type Join,
   type Leave,
   type SendMessage,
@@ -19,6 +22,7 @@ import {
 import { useAuth } from "../auth/AuthContext";
 
 type ConnectionStatus = "connecting" | "connected" | "disconnected";
+type InviteTypes = Invite | InviteAccepted | InviteDeclined;
 
 interface SocketContextValue {
   // current status of connetion
@@ -27,6 +31,8 @@ interface SocketContextValue {
   // messages from server
   messages: ServerToClientMessages[];
   wsError: SocketError | null;
+  invites: InviteTypes[];
+  resolveInvite: (inviteId: string) => void;
 
   // messages TO server
   sendJoin: (mesage: Join) => void;
@@ -41,6 +47,7 @@ export default function SocketProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<ConnectionStatus>("disconnected");
   const [messages, setMessages] = useState<ServerToClientMessages[]>([]);
   const [wsError, setWSError] = useState<SocketError | null>(null);
+  const [invites, setInvites] = useState<InviteTypes[]>([]);
   const { user } = useAuth();
 
   useEffect(() => {
@@ -67,11 +74,16 @@ export default function SocketProvider({ children }: { children: ReactNode }) {
           console.error("invalid server message", parsed.error);
           return;
         }
-        if (parsed.data.type === "Error") {
-          setWSError(parsed.data);
+        const frame = parsed.data;
+        if (frame.type === "Error") {
+          setWSError(frame);
           return;
         }
-        setMessages((prev) => [...prev, parsed.data]);
+        if (frame.type === "Invite" || frame.type === "InviteAccepted" || frame.type === "InviteDeclined") {
+          setInvites((prev) => [...prev, frame]);
+          return;
+        }
+        setMessages((prev) => [...prev, frame]);
         setWSError(null);
       } catch {
         console.error("malformed frame from server");
@@ -83,6 +95,7 @@ export default function SocketProvider({ children }: { children: ReactNode }) {
       setStatus("disconnected");
       setWSError(null);
       setMessages([]);
+      setInvites([]);
     };
   }, [user]);
 
@@ -92,11 +105,25 @@ export default function SocketProvider({ children }: { children: ReactNode }) {
   const sendJoin = useCallback((message: Join) => send(message), [send]);
   const sendMessage = useCallback((message: SendMessage) => send(message), [send]);
   const sendLeave = useCallback((message: Leave) => send(message), [send]);
+  const resolveInvite = useCallback((inviteId: string) => {
+    setInvites((prev) =>
+      prev.filter((frame) => !(frame.type === "Invite" && frame.inviteId === inviteId)),
+    );
+  }, []);
 
   // Stable identity for the value object — the useMemo rule from day one.
   const value = useMemo(
-    () => ({ status, messages, sendJoin, sendMessage, sendLeave, wsError }),
-    [status, messages, sendJoin, sendMessage, sendLeave, wsError],
+    () => ({
+      status,
+      messages,
+      invites,
+      resolveInvite,
+      sendJoin,
+      sendMessage,
+      sendLeave,
+      wsError,
+    }),
+    [status, messages, invites, resolveInvite, sendJoin, sendMessage, sendLeave, wsError],
   );
 
   return <SocketContext value={value}>{children}</SocketContext>;

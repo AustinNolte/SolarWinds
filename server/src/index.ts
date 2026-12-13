@@ -5,6 +5,7 @@ import { authRouter } from "./routes/auth.js";
 import { chatRoomRouter } from "./routes/chatRooms.js";
 import { inviteRouter } from "./routes/invites.js";
 import { userRouter } from "./routes/users.js";
+import { messageRouter } from "./routes/messages.js";
 import { requireAuth } from "./middleware/requireAuth.js";
 import cors, { CorsOptions } from "cors";
 import { WebSocketServer } from "ws";
@@ -37,6 +38,7 @@ app.use("/api/auth", authRouter);
 app.use("/api", requireAuth, chatRoomRouter);
 app.use("/api", requireAuth, inviteRouter);
 app.use("/api", requireAuth, userRouter);
+app.use("/api", requireAuth, messageRouter);
 
 server.listen(port, () => {
   console.log(`Server listening on http://localhost:${port}`);

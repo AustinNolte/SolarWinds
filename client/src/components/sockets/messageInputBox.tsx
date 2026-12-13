@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { SendMessage } from "shared";
+import { errorMessage } from "../../api";
 
 interface MessageInputBoxProps {
   onSubmit: (message: SendMessage) => Promise<void>;
@@ -9,40 +10,39 @@ interface MessageInputBoxProps {
 
 export default function MessageInputBox({ roomName, roomId, onSubmit }: MessageInputBoxProps) {
   const [submitting, setSubmitting] = useState<boolean>(false);
-  // sending as formData for now to account for further changes such as sending pictures or gifs, for now plain text
-  const [formData, setFormData] = useState<SendMessage>({
-    type: "Message",
-    roomId: roomId,
-    content: "",
-  });
+  const [content, setContent] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (event: React.SubmitEvent) => {
     event.preventDefault();
     if (submitting) return;
     setSubmitting(true);
+    setError(null);
     try {
-      await onSubmit(formData);
-    } catch {
-      console.error("Error submitting");
+      await onSubmit({ type: "Message", roomId, content });
+      setContent("");
+    } catch (err) {
+      setError(errorMessage(err));
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = event.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-  };
   return (
     <form onSubmit={handleSubmit}>
       <input
         type="text"
-        name="message"
+        name="content"
         placeholder={`Message in Room ${roomName}`}
+        maxLength={255}
         required
-        onChange={handleChange}
+        value={content}
+        onChange={(event) => setContent(event.target.value)}
       />
-      <button type="submit">Send Message</button>
+      <button type="submit" disabled={submitting}>
+        Send Message
+      </button>
+      {error && <p>{error}</p>}
     </form>
   );
 }
