@@ -1,4 +1,13 @@
-import { pgTable, text, timestamp, uuid, primaryKey, index } from "drizzle-orm/pg-core";
+import {
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+  primaryKey,
+  index,
+  uniqueIndex,
+  bigserial,
+} from "drizzle-orm/pg-core";
 
 export const users = pgTable("users", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -12,7 +21,7 @@ export const users = pgTable("users", {
 export const messages = pgTable(
   "messages",
   {
-    id: uuid("id").defaultRandom().primaryKey(),
+    id: bigserial("id", { mode: "number" }).primaryKey(),
     content: text("content").notNull(),
     userId: uuid("user_id")
       .notNull()
@@ -22,7 +31,7 @@ export const messages = pgTable(
       .references(() => chatRooms.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
-  (table) => [index("room_id_idx").on(table.roomId)],
+  (table) => [index("room_id_messages_id_idx").on(table.roomId, table.id)],
 );
 
 export const chatRooms = pgTable("chat_rooms", {
@@ -33,6 +42,27 @@ export const chatRooms = pgTable("chat_rooms", {
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
 });
+
+// A row exists only while an invite is pending: the accept/decline route
+// deletes it, so accepted and declined invitations leave no trace here.
+export const invitations = pgTable(
+  "invitations",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    roomId: uuid("room_id")
+      .notNull()
+      .references(() => chatRooms.id, { onDelete: "cascade" }),
+    invitedUserId: uuid("invited_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    invitedByUserId: uuid("invited_by_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  // At most one outstanding invite per user per room (double-clicks race).
+  (table) => [uniqueIndex("invitations_room_invitee_uq").on(table.roomId, table.invitedUserId)],
+);
 
 export const sessions = pgTable("sessions", {
   id: text("id").primaryKey(),

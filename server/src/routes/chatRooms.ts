@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db/index.js";
-import { chatRooms, usersToChatRooms } from "../db/schema.js";
+import { chatRooms, usersToChatRooms, users } from "../db/schema.js";
 import { and, eq } from "drizzle-orm";
 import { createChatRoomSchema, updateChatRoomSchema } from "shared";
 import { authed } from "../middleware/authed.js";
@@ -32,7 +32,7 @@ chatRoomRouter.post(
 
         return newChatRoom;
       });
-      if (chatRoom) return res.status(201).json({ chatRoom: chatRoom });
+      return res.status(201).json({ chatRoom: chatRoom });
     } catch {
       return res.status(500).json({ error: "error creating room, please try again later" });
     }
@@ -52,6 +52,27 @@ chatRoomRouter.get(
     return res.status(200).json({ rooms });
   }),
 );
+chatRoomRouter.get(
+  "/rooms/:id/members",
+  authed(async (req, res, user) => {
+    const id = z.uuid().safeParse(req.params.id);
+    if (!id.success) return res.status(400).json({ error: z.prettifyError(id.error) });
+
+    const membership = await db.query.usersToChatRooms.findFirst({
+      where: { userId: user.id, roomId: id.data },
+    });
+    if (!membership) return res.status(404).json({ error: "Room not found" });
+
+    const members = await db
+      .select({ id: users.id, name: users.name, profilePicture: users.profilePicture })
+      .from(usersToChatRooms)
+      .innerJoin(users, eq(usersToChatRooms.userId, users.id))
+      .where(eq(usersToChatRooms.roomId, id.data));
+
+    return res.status(200).json({ members });
+  }),
+);
+
 chatRoomRouter.patch(
   "/rooms/:id",
   authed(async (req, res, user) => {

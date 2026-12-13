@@ -39,6 +39,7 @@ export const messagedSchema = z.object({
   roomId: z.uuid(),
   content: z.string().min(1).max(255),
   sentAt: z.iso.datetime({ local: true }),
+  id: z.number(),
 });
 
 export const leftSchema = z.object({
@@ -53,18 +54,42 @@ export const errorSchema = z.object({
   message: z.string(),
 });
 
+export const inviteSchema = z.object({
+  type: z.literal("Invite"),
+  roomId: z.uuid(),
+  roomName: z.string().optional(),
+  invitedByUserId: z.uuid(),
+  inviteId: z.uuid(),
+});
+
+export const inviteAcceptedSchema = z.object({
+  type: z.literal("InviteAccepted"),
+  roomId: z.uuid(),
+  acceptedUserId: z.uuid(),
+});
+
+export const inviteDeclinedSchema = z.object({
+  type: z.literal("InviteDeclined"),
+  roomId: z.uuid(),
+});
+
 export const serverToClientSchema = z.discriminatedUnion("type", [
   joinedSchema,
+  inviteSchema,
+  inviteAcceptedSchema,
+  inviteDeclinedSchema,
   messagedSchema,
   leftSchema,
   errorSchema,
 ]);
 
-
-
 export type Joined = z.infer<typeof joinedSchema>;
 export type Messaged = z.infer<typeof messagedSchema>;
 export type Left = z.infer<typeof leftSchema>;
+export type Invite = z.infer<typeof inviteSchema>;
+export type InviteAccepted = z.infer<typeof inviteAcceptedSchema>;
+export type InviteDeclined = z.infer<typeof inviteDeclinedSchema>;
 export type SocketError = z.infer<typeof errorSchema>;
 
-export type ServerToClientMessages = Joined | Messaged | Left | SocketError;
+export type ServerToClientMessages =
+  Joined | Messaged | Left | Invite | InviteAccepted | InviteDeclined | SocketError;

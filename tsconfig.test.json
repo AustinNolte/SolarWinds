@@ -10,10 +10,5 @@
       "shared": ["./shared/src/index.ts"]
     }
   },
-  "include": [
-    "test/**/*.ts",
-    "server/src/**/*.ts",
-    "shared/src/**/*.ts",
-    "vitest.config.mts"
-  ]
+  "include": ["test/**/*.ts", "server/src/**/*.ts", "shared/src/**/*.ts", "vitest.config.mts"]
 }

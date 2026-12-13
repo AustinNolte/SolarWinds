@@ -17,9 +17,17 @@ export const relations = defineRelations(schema, (r) => ({
   chatRooms: {
     messages: r.many.messages(),
     membership: r.many.usersToChatRooms(),
+    invites: r.many.invitations(),
   },
   usersToChatRooms: {
     user: r.one.users({ from: r.usersToChatRooms.userId, to: r.users.id }),
     room: r.one.chatRooms({ from: r.usersToChatRooms.roomId, to: r.chatRooms.id }),
+  },
+
+  invitations: {
+    invitee: r.one.users({ from: r.invitations.invitedUserId, to: r.users.id }),
+    inviter: r.one.users({ from: r.invitations.invitedByUserId, to: r.users.id }),
+
+    room: r.one.chatRooms({ from: r.invitations.roomId, to: r.chatRooms.id }),
   },
 }));
