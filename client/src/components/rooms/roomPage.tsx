@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useParams } from "react-router";
 import type { InviteAccepted, InviteDeclined, Messaged, SendMessage } from "shared";
 import { api, errorMessage } from "../../api";
 import { useSocket } from "../../socket/SocketContext";
+import { usePrompt } from "../../promptContext";
 import type { PublicUser, Room } from "../../types/api";
 import MessageDisplay from "./messageDisplay";
 import MessageInputBox from "../sockets/messageInputBox";
@@ -10,15 +11,16 @@ import InviteUser from "./inviteUser";
 
 export default function RoomPage() {
   const { roomId = "" } = useParams();
-  const navigate = useNavigate();
-  const { status, messages, invites, wsError, sendJoin, sendMessage, sendLeave } = useSocket();
+  const { status, messages, invites, wsError, sendJoin, sendMessage } = useSocket();
+  const { setRoom, inviteOpen } = usePrompt();
 
-  const [room, setRoom] = useState<Room | null>(null);
+  const [room, setRoomState] = useState<Room | null>(null);
   const [history, setHistory] = useState<Messaged[]>([]);
   const [users, setUsers] = useState<PublicUser[]>([]);
   const [members, setMembers] = useState<PublicUser[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const feedRef = useRef<HTMLDivElement>(null);
 
   const loadMembers = useCallback(
     () =>
@@ -38,7 +40,7 @@ export default function RoomPage() {
     ])
       .then(([roomsData, historyData, usersData, membersData]) => {
         if (cancelled) return;
-        setRoom(roomsData.rooms.find((r) => r.id === roomId) ?? null);
+        setRoomState(roomsData.rooms.find((r) => r.id === roomId) ?? null);
         setHistory(historyData.messages);
         setUsers(usersData.users);
         setMembers(membersData.members);
@@ -55,6 +57,12 @@ export default function RoomPage() {
   useEffect(() => {
     if (status === "connected") sendJoin({ type: "Join", roomId });
   }, [status, roomId, sendJoin]);
+
+  // Publish the room to the prompt header and tmux bar; clear on unmount.
+  useEffect(() => {
+    if (room) setRoom({ roomId, name: room.name });
+    return () => setRoom(null);
+  }, [room, roomId, setRoom]);
 
   const notices = invites.filter(
     (invite): invite is InviteAccepted | InviteDeclined =>
@@ -85,30 +93,35 @@ export default function RoomPage() {
     return [...byId.values()];
   }, [history, messages, roomId]);
 
+  // Keep the feed pinned to the newest line, like a terminal tailing a log.
+  useEffect(() => {
+    const feed = feedRef.current;
+    if (feed) feed.scrollTop = feed.scrollHeight;
+  }, [roomMessages]);
+
   const handleSend = async (message: SendMessage) => {
     if (status !== "connected") throw new Error("Not connected to the chat server");
     sendMessage(message);
   };
 
-  const leave = () => {
-    sendLeave({ type: "Leave", roomId });
-    navigate("/");
-  };
-
   if (loadError) {
     return (
-      <div>
-        <p>{loadError}</p>
-        <Link to="/">Back to rooms</Link>
+      <div className="flex flex-1 flex-col items-start gap-2 p-4">
+        <p className="text-alert">! {loadError}</p>
+        <Link to="/" className="text-phosphor hover:bg-phosphor/10">
+          [ back to rooms ]
+        </Link>
       </div>
     );
   }
-  if (!loaded) return <p>Loading...</p>;
+  if (!loaded) return <p className="p-4 text-dim">$ loading…</p>;
   if (!room) {
     return (
-      <div>
-        <p>Room not found</p>
-        <Link to="/">Back to rooms</Link>
+      <div className="flex flex-1 flex-col items-start gap-2 p-4">
+        <p className="text-alert">! room not found</p>
+        <Link to="/" className="text-phosphor hover:bg-phosphor/10">
+          [ back to rooms ]
+        </Link>
       </div>
     );
   }
@@ -116,30 +129,30 @@ export default function RoomPage() {
   const joined = status === "connected";
 
   return (
-    <div>
-      <Link to="/">Back to rooms</Link>
-      <h2>{room.name}</h2>
-      <p>Connection: {status}</p>
-      <button onClick={leave} disabled={!joined}>
-        Leave room
-      </button>
+    <div className="flex min-h-0 flex-1 flex-col">
+      {wsError && <p className="px-4 py-1 text-alert">! {wsError.message}</p>}
 
-      {wsError && <p>{wsError.message}</p>}
+      {inviteOpen && joined && (
+        <div className="border-b border-edge-dim px-4 py-3">
+          <InviteUser roomId={roomId} users={invitable} />
+        </div>
+      )}
 
-      <MessageDisplay messages={roomMessages} names={names} />
-      <MessageInputBox onSubmit={handleSend} roomName={room.name} roomId={roomId} />
-
-      {joined && <InviteUser roomId={roomId} users={invitable} />}
-
-      <ul>
+      <div ref={feedRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
         {notices.map((notice, index) => (
-          <li key={index}>
-            {notice.type === "InviteAccepted"
-              ? `${names[notice.acceptedUserId] ?? "A user"} accepted the invite`
-              : "An invite was declined"}
-          </li>
+          <p key={index} className="text-dim">
+            * {notice.type === "InviteAccepted" ? `${names[notice.acceptedUserId] ?? "a user"} accepted the invite` : "an invite was declined"}
+          </p>
         ))}
-      </ul>
+        <MessageDisplay messages={roomMessages} names={names} />
+        {roomMessages.length === 0 && (
+          <p className="text-dim"># no messages yet — say something</p>
+        )}
+      </div>
+
+      <div className="border-t border-edge-dim">
+        <MessageInputBox onSubmit={handleSend} roomName={room.name} roomId={roomId} />
+      </div>
     </div>
   );
 }

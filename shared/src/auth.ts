@@ -16,7 +16,7 @@ export const passwordSchema = z
   });
 
 export const signupSchema = z.object({
-  name: z.string().min(1),
+  name: z.string().min(1).max(24),
   email: z.email(),
   password: passwordSchema,
 });
