@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { api, errorMessage } from "../../api";
 import type { Room } from "../../types/api";
+import { TermButton, TermInput } from "../ui/terminal";
 
 export default function RoomList() {
   const navigate = useNavigate();
@@ -30,29 +31,35 @@ export default function RoomList() {
   };
 
   return (
-    <section>
-      <h2>Your rooms</h2>
-      {rooms.length === 0 && <p>You are not in any rooms yet.</p>}
-      <ul>
-        {rooms.map((room) => (
-          <li key={room.id}>
-            <Link to={`/rooms/${room.id}`}>{room.name}</Link>
-          </li>
-        ))}
-      </ul>
+    <section className="p-4">
+      <h2 className="text-phosphor">$ rooms</h2>
+      {rooms.length === 0 ? (
+        <p className="text-dim"># you are not in any rooms yet</p>
+      ) : (
+        <ul className="mt-2">
+          {rooms.map((room) => (
+            <li key={room.id}>
+              <Link to={`/rooms/${room.id}`} className="text-ink hover:text-phosphor">
+                #{room.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
 
-      <form onSubmit={createRoom}>
-        <input
-          type="text"
-          placeholder="New room name"
+      <form onSubmit={createRoom} className="mt-4 flex items-center gap-2">
+        <span className="text-phosphor">$ mkdir</span>
+        <TermInput
+          placeholder="new room name"
           maxLength={24}
           required
           value={name}
           onChange={(event) => setName(event.target.value)}
+          className="w-48"
         />
-        <button type="submit">Create room</button>
+        <TermButton type="submit">create</TermButton>
       </form>
-      {error && <p>{error}</p>}
+      {error && <p className="mt-2 text-alert">! {error}</p>}
     </section>
   );
 }
