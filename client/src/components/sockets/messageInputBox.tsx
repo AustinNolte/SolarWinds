@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { SendMessage } from "shared";
 import { errorMessage } from "../../api";
+import { TermButton, TermInput } from "../ui/terminal";
 
 interface MessageInputBoxProps {
   onSubmit: (message: SendMessage) => Promise<void>;
@@ -8,6 +9,10 @@ interface MessageInputBoxProps {
   roomId: string;
 }
 
+/*
+ * The prompt line: `<room> >` pinned to the bottom-left of the room page.
+ * Enter sends; the [ send ] button is there for discoverability.
+ */
 export default function MessageInputBox({ roomName, roomId, onSubmit }: MessageInputBoxProps) {
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [content, setContent] = useState("");
@@ -30,19 +35,23 @@ export default function MessageInputBox({ roomName, roomId, onSubmit }: MessageI
 
   return (
     <form onSubmit={handleSubmit}>
-      <input
-        type="text"
-        name="content"
-        placeholder={`Message in Room ${roomName}`}
-        maxLength={255}
-        required
-        value={content}
-        onChange={(event) => setContent(event.target.value)}
-      />
-      <button type="submit" disabled={submitting}>
-        Send Message
-      </button>
-      {error && <p>{error}</p>}
+      <div className="flex items-center gap-2 px-4 py-3">
+        <span className="text-dim">{roomName}</span>
+        <span className="text-phosphor">&gt;</span>
+        <TermInput
+          name="content"
+          placeholder="type a message…"
+          maxLength={255}
+          required
+          value={content}
+          onChange={(event) => setContent(event.target.value)}
+          className="flex-1 border-b-0 focus:border-b-0"
+        />
+        <TermButton type="submit" disabled={submitting}>
+          send
+        </TermButton>
+      </div>
+      {error && <p className="px-4 pb-2 text-alert">! {error}</p>}
     </form>
   );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import type { InviteAccepted, InviteDeclined, Messaged, SendMessage } from "shared";
 import { api, errorMessage } from "../../api";
@@ -7,6 +7,7 @@ import type { PublicUser, Room } from "../../types/api";
 import MessageDisplay from "./messageDisplay";
 import MessageInputBox from "../sockets/messageInputBox";
 import InviteUser from "./inviteUser";
+import { TermButton } from "../ui/terminal";
 
 export default function RoomPage() {
   const { roomId = "" } = useParams();
@@ -19,6 +20,8 @@ export default function RoomPage() {
   const [members, setMembers] = useState<PublicUser[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [showInvite, setShowInvite] = useState(false);
+  const feedRef = useRef<HTMLDivElement>(null);
 
   const loadMembers = useCallback(
     () =>
@@ -85,6 +88,12 @@ export default function RoomPage() {
     return [...byId.values()];
   }, [history, messages, roomId]);
 
+  // Keep the feed pinned to the newest line, like a terminal tailing a log.
+  useEffect(() => {
+    const feed = feedRef.current;
+    if (feed) feed.scrollTop = feed.scrollHeight;
+  }, [roomMessages]);
+
   const handleSend = async (message: SendMessage) => {
     if (status !== "connected") throw new Error("Not connected to the chat server");
     sendMessage(message);
@@ -97,49 +106,70 @@ export default function RoomPage() {
 
   if (loadError) {
     return (
-      <div>
-        <p>{loadError}</p>
-        <Link to="/">Back to rooms</Link>
+      <div className="flex flex-1 flex-col items-start gap-2 p-4">
+        <p className="text-alert">! {loadError}</p>
+        <Link to="/" className="text-phosphor hover:bg-phosphor/10">
+          [ back to rooms ]
+        </Link>
       </div>
     );
   }
-  if (!loaded) return <p>Loading...</p>;
+  if (!loaded) return <p className="p-4 text-dim">$ loading…</p>;
   if (!room) {
     return (
-      <div>
-        <p>Room not found</p>
-        <Link to="/">Back to rooms</Link>
+      <div className="flex flex-1 flex-col items-start gap-2 p-4">
+        <p className="text-alert">! room not found</p>
+        <Link to="/" className="text-phosphor hover:bg-phosphor/10">
+          [ back to rooms ]
+        </Link>
       </div>
     );
   }
 
   const joined = status === "connected";
+  const statusColor = joined ? "text-phosphor" : "text-dim";
 
   return (
-    <div>
-      <Link to="/">Back to rooms</Link>
-      <h2>{room.name}</h2>
-      <p>Connection: {status}</p>
-      <button onClick={leave} disabled={!joined}>
-        Leave room
-      </button>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex items-center gap-3 border-b border-edge-dim px-4 py-2">
+        <Link to="/" className="text-dim hover:text-phosphor">
+          [ back ]
+        </Link>
+        <h2 className="text-phosphor">#{room.name}</h2>
+        <span className={`text-xs ${statusColor}`}>● {status}</span>
+        <span className="ml-auto flex items-center gap-2">
+          {joined && (
+            <TermButton onClick={() => setShowInvite((open) => !open)}>invite</TermButton>
+          )}
+          <TermButton onClick={leave} disabled={!joined}>
+            leave
+          </TermButton>
+        </span>
+      </div>
 
-      {wsError && <p>{wsError.message}</p>}
+      {wsError && <p className="px-4 py-1 text-alert">! {wsError.message}</p>}
 
-      <MessageDisplay messages={roomMessages} names={names} />
-      <MessageInputBox onSubmit={handleSend} roomName={room.name} roomId={roomId} />
+      {showInvite && joined && (
+        <div className="border-b border-edge-dim px-4 py-3">
+          <InviteUser roomId={roomId} users={invitable} />
+        </div>
+      )}
 
-      {joined && <InviteUser roomId={roomId} users={invitable} />}
-
-      <ul>
+      <div ref={feedRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
         {notices.map((notice, index) => (
-          <li key={index}>
-            {notice.type === "InviteAccepted"
-              ? `${names[notice.acceptedUserId] ?? "A user"} accepted the invite`
-              : "An invite was declined"}
-          </li>
+          <p key={index} className="text-dim">
+            * {notice.type === "InviteAccepted" ? `${names[notice.acceptedUserId] ?? "a user"} accepted the invite` : "an invite was declined"}
+          </p>
         ))}
-      </ul>
+        <MessageDisplay messages={roomMessages} names={names} />
+        {roomMessages.length === 0 && (
+          <p className="text-dim"># no messages yet — say something</p>
+        )}
+      </div>
+
+      <div className="border-t border-edge-dim">
+        <MessageInputBox onSubmit={handleSend} roomName={room.name} roomId={roomId} />
+      </div>
     </div>
   );
 }

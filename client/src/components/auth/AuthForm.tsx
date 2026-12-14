@@ -1,10 +1,9 @@
 import type { ReactNode } from "react";
-import React, { useState } from "react";
+import { useState } from "react";
 import type { AuthTypes } from "../../types/auth";
-import "../../index.css";
 import { useAuth } from "../../auth/AuthContext";
 import { useNavigate } from "react-router";
-import { ArrowUturnLeftIcon, ArrowUturnRightIcon } from "@heroicons/react/24/outline";
+import { TermButton, TermInput } from "../ui/terminal";
 
 export interface AuthFormProps {
   label: AuthTypes;
@@ -28,7 +27,7 @@ function AuthForm({ label, children }: AuthFormProps) {
   const isSignup = label === "sign-up";
   const { setUser } = useAuth();
 
-  const onSubmit = async (event: React.FormEvent) => {
+  const onSubmit = async (event: React.SubmitEvent) => {
     event.preventDefault();
     if (submitting) return;
     setSubmitting(true);
@@ -59,59 +58,66 @@ function AuthForm({ label, children }: AuthFormProps) {
   };
 
   return (
-    <div className="flex justify-center py-4">
-      <form onSubmit={onSubmit}>
+    <div className="mx-auto w-full max-w-sm p-4">
+      <h2 className="text-phosphor">
+        $ solarwinds {isSignup ? "--signup" : "--login"}
+      </h2>
+      <form onSubmit={onSubmit} className="mt-4 flex flex-col gap-4">
         {isSignup && (
-          <div>
-            <label htmlFor="name">Name:</label>
-            <input
+          <div className="flex items-center gap-2">
+            <label htmlFor="name" className="text-dim">
+              name:
+            </label>
+            <TermInput
               type="text"
               id="name"
               name="name"
-              className="form-input"
-              placeholder="Enter name"
+              placeholder="enter name"
               value={formData.name}
               onChange={handleChange}
+              className="flex-1"
             />
           </div>
         )}
-        <div>
-          <label htmlFor="email">Email:</label>
-          <input
+        <div className="flex items-center gap-2">
+          <label htmlFor="email" className="text-dim">
+            email:
+          </label>
+          <TermInput
             type="email"
             id="email"
             name="email"
-            className="form-input"
-            placeholder="Enter email"
+            placeholder="enter email"
             value={formData.email}
             onChange={handleChange}
+            className="flex-1"
           />
         </div>
-        <div>
-          <label htmlFor="password">Password:</label>
-          <input
+        <div className="flex items-center gap-2">
+          <label htmlFor="password" className="text-dim">
+            pass:
+          </label>
+          <TermInput
             type="password"
             id="password"
             name="password"
-            className="form-input"
-            placeholder="Enter password"
+            placeholder="enter password"
             value={formData.password}
             onChange={handleChange}
+            className="flex-1"
           />
         </div>
-        <div className="flex justify-center">
-          <button className="" type="submit" disabled={submitting}>
-            <ArrowUturnRightIcon className="size-4" />
-            Submit
-          </button>
-          <button className="" type="button" onClick={() => navigate("/")}>
-            <ArrowUturnLeftIcon className="size-4" />
-            Back
-          </button>
+        <div className="flex justify-center gap-4">
+          <TermButton type="submit" disabled={submitting}>
+            {isSignup ? "sign up" : "log in"}
+          </TermButton>
+          <TermButton type="button" onClick={() => navigate("/")}>
+            back
+          </TermButton>
         </div>
       </form>
       {children}
-      {error && <p> {error} </p>}
+      {error && <p className="mt-4 text-alert">! {error}</p>}
     </div>
   );
 }
