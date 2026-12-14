@@ -9,6 +9,11 @@ interface InviteUserProps {
 }
 
 const MAX_VISIBLE = 5;
+const MAX_NAME = 18;
+
+function shortName(name: string): string {
+  return name.length > MAX_NAME ? `${name.slice(0, MAX_NAME - 1)}…` : name;
+}
 
 /*
  * Terminal-style picker: a filter box plus a single column of
@@ -61,7 +66,7 @@ export default function InviteUser({ roomId, users }: InviteUserProps) {
         <div className="mt-2 flex flex-col items-start gap-1">
           {visible.map((user) => (
             <TermButton key={user.id} onClick={() => invite(user)} className="w-56">
-              invite {user.name}
+              invite {shortName(user.name)}
             </TermButton>
           ))}
           {hidden > 0 && (

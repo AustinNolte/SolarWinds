@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 const BASE = "http://localhost:3000";
 
 async function signUpAndLogin(tag: string): Promise<{ cookie: string; userId: string }> {
-  const unique = `${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
+  const unique = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const body = {
     name: `${tag}${unique}`,
     email: `${tag}+${unique}@email.com`,
