@@ -26,7 +26,7 @@ function TerminalWindow() {
     <div className="min-h-screen bg-void p-3 sm:p-6">
       <div className="mx-auto flex min-h-[calc(100vh-1.5rem)] max-w-5xl flex-col sm:min-h-[calc(100vh-3rem)]">
         <div className="flex items-center justify-center border border-edge border-b-0 py-1 text-xs">
-          <span className="text-ink">solarwinds</span>
+          <span className="text-ink">SolarWinds</span>
           <span className="text-dim">
             {" "}
             — {user && roomName ? `~/rooms/${roomName}` : "~"}
