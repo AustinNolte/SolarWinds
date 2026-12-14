@@ -1,29 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import type { InviteAccepted, InviteDeclined, Messaged, SendMessage } from "shared";
 import { api, errorMessage } from "../../api";
 import { useSocket } from "../../socket/SocketContext";
+import { usePrompt } from "../../promptContext";
 import type { PublicUser, Room } from "../../types/api";
 import MessageDisplay from "./messageDisplay";
 import MessageInputBox from "../sockets/messageInputBox";
 import InviteUser from "./inviteUser";
-import { TermButton } from "../ui/terminal";
-import { usePrompt } from "../../promptContext";
 
 export default function RoomPage() {
   const { roomId = "" } = useParams();
-  const navigate = useNavigate();
-  const { status, messages, invites, wsError, sendJoin, sendMessage, sendLeave } = useSocket();
+  const { status, messages, invites, wsError, sendJoin, sendMessage } = useSocket();
+  const { setRoom, inviteOpen } = usePrompt();
 
-  const [room, setRoom] = useState<Room | null>(null);
+  const [room, setRoomState] = useState<Room | null>(null);
   const [history, setHistory] = useState<Messaged[]>([]);
   const [users, setUsers] = useState<PublicUser[]>([]);
   const [members, setMembers] = useState<PublicUser[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [showInvite, setShowInvite] = useState(false);
   const feedRef = useRef<HTMLDivElement>(null);
-  const { setRoomName } = usePrompt();
 
   const loadMembers = useCallback(
     () =>
@@ -43,7 +40,7 @@ export default function RoomPage() {
     ])
       .then(([roomsData, historyData, usersData, membersData]) => {
         if (cancelled) return;
-        setRoom(roomsData.rooms.find((r) => r.id === roomId) ?? null);
+        setRoomState(roomsData.rooms.find((r) => r.id === roomId) ?? null);
         setHistory(historyData.messages);
         setUsers(usersData.users);
         setMembers(membersData.members);
@@ -61,11 +58,11 @@ export default function RoomPage() {
     if (status === "connected") sendJoin({ type: "Join", roomId });
   }, [status, roomId, sendJoin]);
 
-  // Publish the room name to the header prompt; clear it when leaving the page.
+  // Publish the room to the prompt header and tmux bar; clear on unmount.
   useEffect(() => {
-    if (room) setRoomName(room.name);
-    return () => setRoomName(null);
-  }, [room, setRoomName]);
+    if (room) setRoom({ roomId, name: room.name });
+    return () => setRoom(null);
+  }, [room, roomId, setRoom]);
 
   const notices = invites.filter(
     (invite): invite is InviteAccepted | InviteDeclined =>
@@ -107,11 +104,6 @@ export default function RoomPage() {
     sendMessage(message);
   };
 
-  const leave = () => {
-    sendLeave({ type: "Leave", roomId });
-    navigate("/");
-  };
-
   if (loadError) {
     return (
       <div className="flex flex-1 flex-col items-start gap-2 p-4">
@@ -135,29 +127,12 @@ export default function RoomPage() {
   }
 
   const joined = status === "connected";
-  const statusColor = joined ? "text-phosphor" : "text-dim";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-3 border-b border-edge-dim px-4 py-2">
-        <Link to="/" className="text-dim hover:text-phosphor">
-          [ back ]
-        </Link>
-        <h2 className="text-phosphor">#{room.name}</h2>
-        <span className={`text-xs ${statusColor}`}>● {status}</span>
-        <span className="ml-auto flex items-center gap-2">
-          {joined && (
-            <TermButton onClick={() => setShowInvite((open) => !open)}>invite</TermButton>
-          )}
-          <TermButton onClick={leave} disabled={!joined}>
-            leave
-          </TermButton>
-        </span>
-      </div>
-
       {wsError && <p className="px-4 py-1 text-alert">! {wsError.message}</p>}
 
-      {showInvite && joined && (
+      {inviteOpen && joined && (
         <div className="border-b border-edge-dim px-4 py-3">
           <InviteUser roomId={roomId} users={invitable} />
         </div>
