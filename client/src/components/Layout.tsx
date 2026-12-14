@@ -38,6 +38,7 @@ function TerminalWindow() {
         <header className="flex items-center justify-between border-b border-edge px-4 py-2 text-sm">
           <span>
             <span className="text-phosphor">{user ? user.name : "guest"}</span>
+            <span className="text-dim">:</span>
             <span className="text-ink">{roomName ? `~/rooms/${roomName}` : "~"}</span>
             <span className="text-dim">$</span>
           </span>
