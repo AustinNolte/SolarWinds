@@ -8,6 +8,7 @@ import MessageDisplay from "./messageDisplay";
 import MessageInputBox from "../sockets/messageInputBox";
 import InviteUser from "./inviteUser";
 import { TermButton } from "../ui/terminal";
+import { usePrompt } from "../../promptContext";
 
 export default function RoomPage() {
   const { roomId = "" } = useParams();
@@ -22,6 +23,7 @@ export default function RoomPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [showInvite, setShowInvite] = useState(false);
   const feedRef = useRef<HTMLDivElement>(null);
+  const { setRoomName } = usePrompt();
 
   const loadMembers = useCallback(
     () =>
@@ -58,6 +60,12 @@ export default function RoomPage() {
   useEffect(() => {
     if (status === "connected") sendJoin({ type: "Join", roomId });
   }, [status, roomId, sendJoin]);
+
+  // Publish the room name to the header prompt; clear it when leaving the page.
+  useEffect(() => {
+    if (room) setRoomName(room.name);
+    return () => setRoomName(null);
+  }, [room, setRoomName]);
 
   const notices = invites.filter(
     (invite): invite is InviteAccepted | InviteDeclined =>

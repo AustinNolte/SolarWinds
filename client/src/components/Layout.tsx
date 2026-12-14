@@ -3,14 +3,18 @@ import { useAuth } from "../auth/AuthContext";
 import { useNavigate } from "react-router";
 import { api } from "../api";
 import InviteNotifications from "./notifications/inviteNotifications";
+import { PromptProvider, usePrompt } from "../promptContext";
 
 /*
  * The terminal window itself: a slate screen with one bordered panel.
  * Every route renders inside it, so the frame never moves between pages.
+ * The header is a shell prompt showing the current user and directory:
+ * `test1:~$` at home, `test1:~/rooms/<name>$` inside a room.
  */
-export default function Layout() {
+function TerminalWindow() {
   const navigate = useNavigate();
   const { user, setUser } = useAuth();
+  const { roomName } = usePrompt();
 
   const logout = async () => {
     await api("/api/auth/logout", { method: "POST" }).catch(() => undefined);
@@ -22,9 +26,12 @@ export default function Layout() {
     <div className="min-h-screen bg-void p-3 sm:p-6">
       <div className="mx-auto flex min-h-[calc(100vh-1.5rem)] max-w-5xl flex-col border border-edge sm:min-h-[calc(100vh-3rem)]">
         <header className="flex items-center justify-between border-b border-edge px-4 py-2 text-sm">
-          <span className="text-phosphor">solarwinds:~$</span>
+          <span>
+            <span className="text-phosphor">{user ? user.name : "guest"}</span>
+            <span className="text-ink">{roomName ? `~/rooms/${roomName}` : "~"}</span>
+            <span className="text-dim">$</span>
+          </span>
           <span className="flex items-center gap-4">
-            <span className="text-dim">{user ? user.name : "guest"}</span>
             {user && (
               <button className="text-phosphor hover:bg-phosphor/10" onClick={logout}>
                 [ logout ]
@@ -38,5 +45,13 @@ export default function Layout() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function Layout() {
+  return (
+    <PromptProvider>
+      <TerminalWindow />
+    </PromptProvider>
   );
 }
