@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 import { api } from "../api";
 import InviteNotifications from "./notifications/inviteNotifications";
 import { PromptProvider, usePrompt } from "../promptContext";
+import { useSocket } from "../socket/SocketContext";
 
 /*
  * The terminal window itself: a slate screen with one bordered panel.
@@ -15,6 +16,7 @@ function TerminalWindow() {
   const navigate = useNavigate();
   const { user, setUser } = useAuth();
   const { roomName } = usePrompt();
+  const { status } = useSocket();
 
   const logout = async () => {
     await api("/api/auth/logout", { method: "POST" }).catch(() => undefined);
@@ -52,6 +54,15 @@ function TerminalWindow() {
           <Outlet />
         </div>
         </div>
+        <footer className="flex items-center justify-between border border-edge border-t-0 bg-panel px-4 py-1 text-xs">
+          <span className="text-ink">SolarWinds</span>
+          <span className="flex items-center gap-3">
+            <span className={status === "connected" ? "text-phosphor" : "text-dim"}>
+              ● {status}
+            </span>
+            <span className="text-dim">{user ? user.name : "guest"}</span>
+          </span>
+        </footer>
       </div>
     </div>
   );
