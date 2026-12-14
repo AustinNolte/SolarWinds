@@ -18,7 +18,7 @@ function App() {
 
   if (!user)
     return (
-      <div className="flex items-center gap-4 justify-center p-4">
+      <div className="flex flex-1 items-center justify-center gap-4">
         {authButtons.map((btn) => (
           <AuthButton key={btn.label} label={btn.label} onClick={btn.onClick} />
         ))}

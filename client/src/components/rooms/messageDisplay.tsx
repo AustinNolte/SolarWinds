@@ -13,7 +13,10 @@ export default function MessageDisplay({ messages, names }: MessageDisplayProps)
   return (
     <ul>
       {messages.map((message) => (
-        <li key={message.id}>
+        <li
+          key={message.id}
+          className="border-b border-phosphor/10 py-1 last:border-b-0"
+        >
           <span className="text-dim">[{shortTime(message.sentAt)}]</span>{" "}
           <span className="text-phosphor">{names[message.senderId] ?? "unknown"}</span>
           <span className="text-dim">:</span> {message.content}
